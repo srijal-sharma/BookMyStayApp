@@ -3,15 +3,15 @@ import java.util.Map;
 
 /**
  * =========================================================================
- * Use Case 3: Centralized Room Inventory Management
+ * Use Case 4: Room Search & Availability Check
  * =========================================================================
  * * Description:
- * This system demonstrates how room availability is managed using a
- * centralized inventory (HashMap) instead of scattered variables.
- * * @version 3.1
+ * This class provides search functionality for guests to view available
+ * rooms without modifying the system state.
+ * * @version 4.0
  */
 
-// --- Domain Models ---
+// --- Domain Models (Same as Use Case 3) ---
 abstract class Room {
     protected int numberOfBeds;
     protected int squareFeet;
@@ -34,76 +34,81 @@ class SingleRoom extends Room { public SingleRoom() { super(1, 250, 1500.0); } }
 class DoubleRoom extends Room { public DoubleRoom() { super(2, 400, 2500.0); } }
 class SuiteRoom extends Room { public SuiteRoom() { super(3, 750, 5000.0); } }
 
-// --- Inventory Management ---
-/**
- * CLASS - RoomInventory
- * This class acts as the single source of truth for room availability.
- */
+// --- Inventory Management (Same as Use Case 3) ---
 class RoomInventory {
-    /**
-     * Stores available room count for each room type.
-     * Key   -> Room type name
-     * Value -> Available room count
-     */
     private Map<String, Integer> roomAvailability;
 
-    /**
-     * Constructor initializes the inventory with default values.
-     */
     public RoomInventory() {
         roomAvailability = new HashMap<>();
-        initializeInventory();
-    }
-
-    /**
-     * Initializes room availability data.
-     */
-    private void initializeInventory() {
-        roomAvailability.put("Single Room", 5);
-        roomAvailability.put("Double Room", 3);
-        roomAvailability.put("Suite Room", 2);
+        roomAvailability.put("Single", 5);
+        roomAvailability.put("Double", 3);
+        roomAvailability.put("Suite", 2);
     }
 
     public Map<String, Integer> getRoomAvailability() {
         return roomAvailability;
     }
+}
 
-    public void updateAvailability(String roomType, int count) {
-        roomAvailability.put(roomType, count);
+// --- NEW: Search Service (Separation of Concerns) ---
+/**
+ * CLASS - RoomSearchService
+ * Provides read-only access to inventory and room data.
+ */
+class RoomSearchService {
+    /**
+     * Displays available rooms along with their details and pricing.
+     * This method performs read-only access to inventory and room data.
+     */
+    public void searchAvailableRooms(
+            RoomInventory inventory,
+            Room singleRoom,
+            Room doubleRoom,
+            Room suiteRoom) {
+
+        Map<String, Integer> availability = inventory.getRoomAvailability();
+
+        // Check and display Single Room availability
+        if (availability.get("Single") > 0) {
+            System.out.println("Single Room:");
+            singleRoom.displayRoomDetails();
+            System.out.println("Available: " + availability.get("Single") + "\n");
+        }
+
+        // Check and display Double Room availability
+        if (availability.get("Double") > 0) {
+            System.out.println("Double Room:");
+            doubleRoom.displayRoomDetails();
+            System.out.println("Available: " + availability.get("Double") + "\n");
+        }
+
+        // Check and display Suite Room availability
+        if (availability.get("Suite") > 0) {
+            System.out.println("Suite Room:");
+            suiteRoom.displayRoomDetails();
+            System.out.println("Available: " + availability.get("Suite") + "\n");
+        }
     }
 }
 
-// --- Main Application Class ---
+// --- MAIN CLASS ---
 public class HotelBookingApp {
-
     /**
      * Application entry point.
      */
     public static void main(String[] args) {
-        System.out.println("Hotel Room Inventory Status\n");
+        System.out.println("Room Search\n");
 
         // Initialize components
         RoomInventory inventory = new RoomInventory();
-        Map<String, Integer> availabilityMap = inventory.getRoomAvailability();
+        RoomSearchService searchService = new RoomSearchService();
 
-        // Create room objects to access their constant characteristics
+        // Initialize room objects
         Room single = new SingleRoom();
-        Room dual = new DoubleRoom();
+        Room doubleRoom = new DoubleRoom();
         Room suite = new SuiteRoom();
 
-        // Displaying Single Room Info
-        System.out.println("Single Room:");
-        single.displayRoomDetails();
-        System.out.println("Available Rooms: " + availabilityMap.get("Single Room") + "\n");
-
-        // Displaying Double Room Info
-        System.out.println("Double Room:");
-        dual.displayRoomDetails();
-        System.out.println("Available Rooms: " + availabilityMap.get("Double Room") + "\n");
-
-        // Displaying Suite Room Info
-        System.out.println("Suite Room:");
-        suite.displayRoomDetails();
-        System.out.println("Available Rooms: " + availabilityMap.get("Suite Room"));
+        // Execute search
+        searchService.searchAvailableRooms(inventory, single, doubleRoom, suite);
     }
 }

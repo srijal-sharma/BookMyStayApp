@@ -1,89 +1,107 @@
-import java.util.LinkedList;
-import java.util.Queue;
+import java.util.*;
 
 /**
  * =========================================================================
- * Use Case 5: Booking Request (First-Come-First-Served)
+ * Use Case 6: Reservation Confirmation & Room Allocation
  * =========================================================================
  * * Description:
- * This class demonstrates handling booking requests using a Queue to
- * ensure fair, first-come-first-served processing.
- * * @version 5.0
+ * This class handles the safe allocation of rooms, ensuring uniqueness
+ * via Sets and immediate synchronization with the Inventory.
+ * * @version 6.0
  */
 
-// --- NEW: Reservation Model ---
-/**
- * CLASS - Reservation
- * Represents a booking request made by a guest.
- */
+// --- Previous Models ---
 class Reservation {
     private String guestName;
     private String roomType;
-
     public Reservation(String guestName, String roomType) {
         this.guestName = guestName;
         this.roomType = roomType;
     }
-
     public String getGuestName() { return guestName; }
     public String getRoomType() { return roomType; }
 }
 
-// --- NEW: Booking Queue Manager ---
-/**
- * CLASS - BookingRequestQueue
- * Manages the intake of reservations using a FIFO structure.
- */
+class RoomInventory {
+    private Map<String, Integer> roomAvailability = new HashMap<>();
+    public RoomInventory() {
+        roomAvailability.put("Single", 5);
+        roomAvailability.put("Double", 3);
+        roomAvailability.put("Suite", 2);
+    }
+    public Map<String, Integer> getRoomAvailability() { return roomAvailability; }
+    public void updateAvailability(String type, int count) { roomAvailability.put(type, count); }
+}
+
 class BookingRequestQueue {
-    /** * LinkedList is used here as the implementation for the Queue interface.
-     */
-    private Queue<Reservation> requestQueue;
+    private Queue<Reservation> requestQueue = new LinkedList<>();
+    public void addRequest(Reservation r) { requestQueue.offer(r); }
+    public Reservation getNextRequest() { return requestQueue.poll(); }
+    public boolean hasPendingRequests() { return !requestQueue.isEmpty(); }
+}
 
-    public BookingRequestQueue() {
-        this.requestQueue = new LinkedList<>();
+// --- NEW: Allocation Service ---
+class RoomAllocationService {
+    /** Stores all allocated room IDs globally to prevent duplicate assignments. */
+    private Set<String> allocatedRoomIds;
+
+    /** Maps Room Type -> Set of assigned IDs for that specific type. */
+    private Map<String, Set<String>> assignedRoomsByType;
+
+    public RoomAllocationService() {
+        allocatedRoomIds = new HashSet<>();
+        assignedRoomsByType = new HashMap<>();
     }
 
-    /** Adds a request to the end of the queue. */
-    public void addRequest(Reservation reservation) {
-        requestQueue.offer(reservation);
+    public void allocateRoom(Reservation reservation, RoomInventory inventory) {
+        String type = reservation.getRoomType();
+        Map<String, Integer> availability = inventory.getRoomAvailability();
+
+        if (availability.containsKey(type) && availability.get(type) > 0) {
+            // 1. Generate unique ID
+            String roomId = generateRoomId(type);
+
+            // 2. Record allocation to prevent reuse (Double-Booking Protection)
+            allocatedRoomIds.add(roomId);
+            assignedRoomsByType.computeIfAbsent(type, k -> new HashSet<>()).add(roomId);
+
+            // 3. Update Inventory immediately (Synchronization)
+            inventory.updateAvailability(type, availability.get(type) - 1);
+
+            System.out.println("Booking confirmed for Guest: " + reservation.getGuestName() +
+                    ", Room ID: " + roomId);
+        } else {
+            System.out.println("Booking failed for Guest: " + reservation.getGuestName() +
+                    " (No availability for " + type + ")");
+        }
     }
 
-    /** Retrieves and removes the next request from the front. */
-    public Reservation getNextRequest() {
-        return requestQueue.poll();
-    }
-
-    /** Checks if there are still requests to process. */
-    public boolean hasPendingRequests() {
-        return !requestQueue.isEmpty();
+    private String generateRoomId(String roomType) {
+        // Logic: TypeName + Next sequential number based on set size
+        int currentAllocations = assignedRoomsByType.getOrDefault(roomType, new HashSet<>()).size();
+        return roomType + "-" + (currentAllocations + 1);
     }
 }
 
 // --- MAIN CLASS ---
 public class HotelBookingApp {
-
     public static void main(String[] args) {
-        // Display application header
-        System.out.println("Booking Request Queue\n");
+        System.out.println("Room Allocation Processing\n");
 
-        // Initialize components
-        BookingRequestQueue bookingQueue = new BookingRequestQueue();
+        // Setup System
+        RoomInventory inventory = new RoomInventory();
+        BookingRequestQueue queue = new BookingRequestQueue();
+        RoomAllocationService allocationService = new RoomAllocationService();
 
-        // Create simulated booking requests
-        Reservation r1 = new Reservation("Abhi", "Single");
-        Reservation r2 = new Reservation("Subha", "Double");
-        Reservation r3 = new Reservation("Vanmathi", "Suite");
+        // Simulate Incoming Requests (FIFO)
+        queue.addRequest(new Reservation("Abhi", "Single"));
+        queue.addRequest(new Reservation("Subha", "Single"));
+        queue.addRequest(new Reservation("Vanmathi", "Suite"));
 
-        // Add requests to the queue (Simulating arrival order)
-        bookingQueue.addRequest(r1);
-        bookingQueue.addRequest(r2);
-        bookingQueue.addRequest(r3);
-
-        // Process and display queued booking requests in FIFO order
-        while (bookingQueue.hasPendingRequests()) {
-            Reservation next = bookingQueue.getNextRequest();
-            System.out.println("Processing booking for Guest: " + next.getGuestName() +
-                    ", Room Type: " + next.getRoomType());
+        // Process Queue
+        while (queue.hasPendingRequests()) {
+            Reservation request = queue.getNextRequest();
+            allocationService.allocateRoom(request, inventory);
         }
     }
 }

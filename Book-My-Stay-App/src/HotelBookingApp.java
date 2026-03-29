@@ -1,114 +1,89 @@
-import java.util.HashMap;
-import java.util.Map;
+import java.util.LinkedList;
+import java.util.Queue;
 
 /**
  * =========================================================================
- * Use Case 4: Room Search & Availability Check
+ * Use Case 5: Booking Request (First-Come-First-Served)
  * =========================================================================
  * * Description:
- * This class provides search functionality for guests to view available
- * rooms without modifying the system state.
- * * @version 4.0
+ * This class demonstrates handling booking requests using a Queue to
+ * ensure fair, first-come-first-served processing.
+ * * @version 5.0
  */
 
-// --- Domain Models (Same as Use Case 3) ---
-abstract class Room {
-    protected int numberOfBeds;
-    protected int squareFeet;
-    protected double pricePerNight;
-
-    public Room(int numberOfBeds, int squareFeet, double pricePerNight) {
-        this.numberOfBeds = numberOfBeds;
-        this.squareFeet = squareFeet;
-        this.pricePerNight = pricePerNight;
-    }
-
-    public void displayRoomDetails() {
-        System.out.println("Beds: " + numberOfBeds);
-        System.out.println("Size: " + squareFeet + " sqft");
-        System.out.println("Price per night: " + pricePerNight);
-    }
-}
-
-class SingleRoom extends Room { public SingleRoom() { super(1, 250, 1500.0); } }
-class DoubleRoom extends Room { public DoubleRoom() { super(2, 400, 2500.0); } }
-class SuiteRoom extends Room { public SuiteRoom() { super(3, 750, 5000.0); } }
-
-// --- Inventory Management (Same as Use Case 3) ---
-class RoomInventory {
-    private Map<String, Integer> roomAvailability;
-
-    public RoomInventory() {
-        roomAvailability = new HashMap<>();
-        roomAvailability.put("Single", 5);
-        roomAvailability.put("Double", 3);
-        roomAvailability.put("Suite", 2);
-    }
-
-    public Map<String, Integer> getRoomAvailability() {
-        return roomAvailability;
-    }
-}
-
-// --- NEW: Search Service (Separation of Concerns) ---
+// --- NEW: Reservation Model ---
 /**
- * CLASS - RoomSearchService
- * Provides read-only access to inventory and room data.
+ * CLASS - Reservation
+ * Represents a booking request made by a guest.
  */
-class RoomSearchService {
-    /**
-     * Displays available rooms along with their details and pricing.
-     * This method performs read-only access to inventory and room data.
+class Reservation {
+    private String guestName;
+    private String roomType;
+
+    public Reservation(String guestName, String roomType) {
+        this.guestName = guestName;
+        this.roomType = roomType;
+    }
+
+    public String getGuestName() { return guestName; }
+    public String getRoomType() { return roomType; }
+}
+
+// --- NEW: Booking Queue Manager ---
+/**
+ * CLASS - BookingRequestQueue
+ * Manages the intake of reservations using a FIFO structure.
+ */
+class BookingRequestQueue {
+    /** * LinkedList is used here as the implementation for the Queue interface.
      */
-    public void searchAvailableRooms(
-            RoomInventory inventory,
-            Room singleRoom,
-            Room doubleRoom,
-            Room suiteRoom) {
+    private Queue<Reservation> requestQueue;
 
-        Map<String, Integer> availability = inventory.getRoomAvailability();
+    public BookingRequestQueue() {
+        this.requestQueue = new LinkedList<>();
+    }
 
-        // Check and display Single Room availability
-        if (availability.get("Single") > 0) {
-            System.out.println("Single Room:");
-            singleRoom.displayRoomDetails();
-            System.out.println("Available: " + availability.get("Single") + "\n");
-        }
+    /** Adds a request to the end of the queue. */
+    public void addRequest(Reservation reservation) {
+        requestQueue.offer(reservation);
+    }
 
-        // Check and display Double Room availability
-        if (availability.get("Double") > 0) {
-            System.out.println("Double Room:");
-            doubleRoom.displayRoomDetails();
-            System.out.println("Available: " + availability.get("Double") + "\n");
-        }
+    /** Retrieves and removes the next request from the front. */
+    public Reservation getNextRequest() {
+        return requestQueue.poll();
+    }
 
-        // Check and display Suite Room availability
-        if (availability.get("Suite") > 0) {
-            System.out.println("Suite Room:");
-            suiteRoom.displayRoomDetails();
-            System.out.println("Available: " + availability.get("Suite") + "\n");
-        }
+    /** Checks if there are still requests to process. */
+    public boolean hasPendingRequests() {
+        return !requestQueue.isEmpty();
     }
 }
 
 // --- MAIN CLASS ---
 public class HotelBookingApp {
-    /**
-     * Application entry point.
-     */
+
     public static void main(String[] args) {
-        System.out.println("Room Search\n");
+        // Display application header
+        System.out.println("Booking Request Queue\n");
 
         // Initialize components
-        RoomInventory inventory = new RoomInventory();
-        RoomSearchService searchService = new RoomSearchService();
+        BookingRequestQueue bookingQueue = new BookingRequestQueue();
 
-        // Initialize room objects
-        Room single = new SingleRoom();
-        Room doubleRoom = new DoubleRoom();
-        Room suite = new SuiteRoom();
+        // Create simulated booking requests
+        Reservation r1 = new Reservation("Abhi", "Single");
+        Reservation r2 = new Reservation("Subha", "Double");
+        Reservation r3 = new Reservation("Vanmathi", "Suite");
 
-        // Execute search
-        searchService.searchAvailableRooms(inventory, single, doubleRoom, suite);
+        // Add requests to the queue (Simulating arrival order)
+        bookingQueue.addRequest(r1);
+        bookingQueue.addRequest(r2);
+        bookingQueue.addRequest(r3);
+
+        // Process and display queued booking requests in FIFO order
+        while (bookingQueue.hasPendingRequests()) {
+            Reservation next = bookingQueue.getNextRequest();
+            System.out.println("Processing booking for Guest: " + next.getGuestName() +
+                    ", Room Type: " + next.getRoomType());
+        }
     }
 }
